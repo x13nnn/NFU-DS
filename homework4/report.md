@@ -1,27 +1,106 @@
+# [請填入學號]
+
 Homework 4
 
 ## 解題說明
 
-這次作業是要使用鏈結串列來完成稀疏矩陣。稀疏矩陣就是矩陣裡面有很多個 0，如果每一個位置都存起來，會浪費不少空間。所以這次只把不是 0 的數字存進節點裡面。
+這次作業要做的是稀疏矩陣。平常用二維陣列存矩陣時，就算某個位置是 0，也會留一個位置給它。如果矩陣裡面大部分都是 0，就會用到不少其實沒有存資料的空間。
 
+所以這次改成只存不是 0 的數字。每個數字除了記錄自己的值，也要記錄它在第幾列、第幾欄。題目指定要用兩個方向的鏈結串列，因此同一個資料可以從它所在的列找到，也可以從它所在的欄找到。
 
-題目要求使用兩個方向來連接資料：一個方向是照著列的順序連接，另一個方向是照著欄的順序連接。這樣同一個資料節點就可以同時從列和欄找到。
+這份程式要完成的事情有：讀取和輸出矩陣、複製矩陣、指定矩陣、矩陣加法、減法、乘法，以及轉置。
 
-### 解題策略
+### 解題步驟
 
-1. 先建立一個主標頭節點，用來記錄矩陣的列數和欄數。
-2. 每一列建立一個列標頭，每一欄建立一個欄標頭。
-3. 每個非零資料節點都有 `rowLink` 和 `colLink` 兩個指標。`rowLink` 連接同一列的下一個資料，`colLink` 連接同一欄的下一個資料。
-4. 輸入資料時，只建立非零值的節點，並且依照列、欄的順序放好。
-5. 再使用這個結構完成矩陣加法、減法、乘法和轉置。
+我寫這份程式時，先從比較基本的部分開始，不是一開始就寫矩陣乘法。因為後面的運算都需要先能存取矩陣資料，所以我把流程分成幾個部分。
+
+**第一步：決定一筆資料要存哪些內容。**
+
+每個非零數字都要知道自己的列、欄和值，所以資料節點有 `row`、`col`、`value`。另外還有 `rowLink` 和 `colLink`，分別用來連到同一列及同一欄的下一個節點。
+
+**第二步：先把矩陣的標頭建起來。**
+
+矩陣有一個主標頭，裡面記錄總列數和總欄數。每一列和每一欄也各自有標頭。列標頭負責接該列的資料，欄標頭負責接該欄的資料。剛建立矩陣時，裡面還沒有非零資料。
+
+**第三步：先完成新增、修改和查詢資料。**
+
+`setValue()` 用來設定某個位置的數字，`getValue()` 用來取得某個位置的數字。這兩個功能完成後，其他矩陣運算就可以直接使用，不必每次都重新處理鏈結串列。
+
+**第四步：處理輸入和輸出。**
+
+輸入時先讀取矩陣的列數和欄數，再讀取每一筆非零資料的列、欄和值。輸出時則按照列的順序，把有存到的資料印出來。
+
+**第五步：完成矩陣運算。**
+
+先做加法和減法，再做乘法和轉置。加減法是處理相同位置的數字；乘法要依照矩陣乘法的規則配對；轉置則是把每筆資料的列和欄交換。
+
+**第六步：補上複製和記憶體釋放。**
+
+矩陣裡面有使用 `new` 建立節點，所以使用完要記得刪除。複製矩陣時也要建立新的節點，不能只把原本的指標複製過去。
 
 ## 程式實作
 
-以下是本次程式使用的主要資料結構和完整程式：
+### 1. 節點和標頭
+
+程式把節點寫在 `Matrix` 類別裡面。資料節點會使用 `row`、`col` 和 `value` 記錄位置和值；`rowLink` 是往右找同一列的資料，`colLink` 是往下找同一欄的資料。
+
+另外，`nextRowHeader` 和 `nextColumnHeader` 是用來串接列標頭和欄標頭。主標頭會同時作為兩個標頭串列的結尾，所以這裡使用環狀的方式連接。
+
+### 2. 建立空矩陣
+
+`createEmpty()` 會先建立主標頭，再依照列數和欄數建立列標頭、欄標頭。假設建立 2 列 3 欄的矩陣，就會有 2 個列標頭和 3 個欄標頭。每個標頭一開始都先指向自己，表示目前還沒有資料接在後面。
+
+### 3. 設定和查詢資料
+
+`setValue(row, col, value)` 是新增資料時會用到的函式。它會先找到對應的列標頭和欄標頭，再分別沿著列和欄尋找要插入的位置。找到位置後，會把新節點同時接到兩個方向。
+
+如果該位置已經有資料，就直接改掉原本的值。如果新值是 0，就把節點從列和欄兩邊的串列移除，再刪除節點。這樣矩陣裡就不會留下值為 0 的資料節點。
+
+`getValue(row, col)` 則是沿著指定的列尋找欄位。如果找到就回傳該節點的值；如果沒有找到，就回傳 0。因為沒有建立節點的位置代表原本就是 0。
+
+### 4. 輸入和輸出
+
+`operator>>` 讓 `Matrix` 可以使用一般的輸入運算子讀取資料。檔案第一行放列數和欄數，後面每行放一筆「列 欄 數值」。讀取時會檢查位置有沒有超出矩陣範圍，並把檔案中從 1 開始的列、欄編號轉成程式內部從 0 開始的編號。
+
+`operator<<` 則負責輸出矩陣大小和非零資料。程式依照列標頭走訪，每一列再沿著 `rowLink` 輸出資料，因此輸出順序會先按照列，再按照欄。
+
+### 5. 複製、指定和解構
+
+複製建構子會先建立一個相同大小的空矩陣，再把原本矩陣的非零資料逐筆放進去。這樣新舊矩陣各自有自己的節點，不會互相影響。
+
+`operator=` 是指派運算子。程式先建立一份複本，再交換主標頭，原本的資料會由複本物件離開時的解構子釋放。
+
+`~Matrix()` 會呼叫 `clear()`。`clear()` 先沿著每一列刪除資料節點和列標頭，再刪除欄標頭，最後刪除主標頭。資料節點只會沿著列方向刪除一次，避免同一個節點被重複刪除。
+
+### 6. 矩陣加法和減法
+
+加法和減法都要求兩個矩陣的列數、欄數相同。程式先建立結果矩陣，把第一個矩陣的資料複製進去，再走訪第二個矩陣，把相同位置的值加上去或減掉。
+
+例如 A 的某個位置是 3，B 相同位置是 5，加法結果就是 8，減法結果就是 -2。如果運算後變成 0，`setValue()` 會把該位置的節點刪除。
+
+### 7. 矩陣乘法
+
+矩陣乘法的條件是左邊矩陣的欄數要等於右邊矩陣的列數。程式會先檢查這個條件，不符合就回報錯誤。
+
+計算時，程式走訪 A 的非零資料。假設目前 A 的資料在第 `i` 列、第 `j` 欄，就去找 B 的第 `j` 列，把這一列中有資料的位置逐一拿來相乘。乘出來的結果會加到結果矩陣的對應位置。
+
+這裡要注意，矩陣乘法不是相同位置直接相乘，而是要把一列和一欄中對應的數字相乘後加總。程式透過 A 的欄位置去找 B 的列，完成這個配對。
+
+### 8. 矩陣轉置
+
+`Transpose()` 會建立一個列數和欄數互換的新矩陣，再走訪原本的非零資料。每筆資料原本的 `row` 和 `col` 會交換後放到新矩陣。
+
+例如原本在第 1 列、第 2 欄的數字，轉置後就會在第 2 列、第 1 欄。數字本身不會改變。
+
+### 9. 完整程式碼
+
+以下放上這次作業使用的完整 C++ 程式，報告前面的函式說明可以對照這份程式閱讀。
 
 ```cpp
 #include <iostream>
 #include <fstream>
+#include <stdexcept>
+#include <iomanip>
 using namespace std;
 
 class Matrix {
@@ -41,30 +120,6 @@ private:
     };
 
     Node* head; // 共用的主標頭，row 存列數，col 存欄數
-    static Node* available; // 暫時放被刪掉、之後可以再用的節點
-
-    Node* getNode(int row, int col, int value) {
-        Node* node;
-        if (available == nullptr) {
-            node = new Node(row, col, value);
-        } else {
-            node = available;
-            available = available->rowLink;
-            node->row = row;
-            node->col = col;
-            node->value = value;
-        }
-        node->rowLink = nullptr;
-        node->colLink = nullptr;
-        node->nextRowHeader = nullptr;
-        node->nextColumnHeader = nullptr;
-        return node;
-    }
-
-    void returnNode(Node* node) {
-        node->rowLink = available;
-        available = node;
-    }
 
     Node* getRowHead(int row) const {
         Node* current = head->nextRowHeader;
@@ -86,9 +141,9 @@ private:
 
     void createEmpty(int rows, int cols) {
         if (rows < 0 || cols < 0)
-            throw "Matrix dimensions cannot be negative.";
+            throw invalid_argument("Matrix dimensions cannot be negative.");
 
-        head = getNode(rows, cols, 0);
+        head = new Node(rows, cols, 0);
         head->rowLink = head;
         head->colLink = head;
         head->nextRowHeader = head;
@@ -97,7 +152,7 @@ private:
         // 建立每一列的標頭節點，列標頭用 nextRowHeader 串成環狀串列。
         Node* lastRow = head;
         for (int i = 0; i < rows; ++i) {
-            Node* rowHead = getNode(i, -1, 0);
+            Node* rowHead = new Node(i, -1, 0);
             rowHead->rowLink = rowHead;
             lastRow->nextRowHeader = rowHead;
             lastRow = rowHead;
@@ -107,7 +162,7 @@ private:
         // 建立每一欄的標頭節點，欄標頭用 nextColumnHeader 串成環狀串列。
         Node* lastColumn = head;
         for (int j = 0; j < cols; ++j) {
-            Node* columnHead = getNode(-1, j, 0);
+            Node* columnHead = new Node(-1, j, 0);
             columnHead->colLink = columnHead;
             lastColumn->nextColumnHeader = columnHead;
             lastColumn = columnHead;
@@ -132,7 +187,7 @@ private:
     // 設定某個位置的值。0 代表刪除該位置的資料節點。
     void setValue(int row, int col, int value) {
         if (row < 0 || row >= head->row || col < 0 || col >= head->col)
-            throw "Matrix position is out of range.";
+            throw out_of_range("Matrix position is out of range.");
 
         Node* rowHead = getRowHead(row);
         Node* columnHead = getColumnHead(col);
@@ -153,11 +208,11 @@ private:
         if (value == 0) {
             if (existsInRow) previousRight->rowLink = rightNode->rowLink;
             if (existsInColumn) previousDown->colLink = downNode->colLink;
-            if (existsInRow) returnNode(rightNode);
+            if (existsInRow) delete rightNode;
         } else if (existsInRow) {
             rightNode->value = value;
         } else {
-            Node* newNode = getNode(row, col, value);
+            Node* newNode = new Node(row, col, value);
             newNode->rowLink = rightNode;
             previousRight->rowLink = newNode;
             newNode->colLink = downNode;
@@ -175,10 +230,10 @@ private:
             Node* current = rowHead->rowLink;
             while (current != rowHead) {
                 Node* next = current->rowLink;
-                returnNode(current);
+                delete current;
                 current = next;
             }
-            returnNode(rowHead);
+            delete rowHead;
             rowHead = nextRowHead;
         }
 
@@ -186,10 +241,10 @@ private:
         Node* columnHead = head->nextColumnHeader;
         while (columnHead != head) {
             Node* next = columnHead->nextColumnHeader;
-            returnNode(columnHead);
+            delete columnHead;
             columnHead = next;
         }
-        returnNode(head);
+        delete head;
         head = nullptr;
     }
 
@@ -231,7 +286,7 @@ public:
 
     Matrix operator+(const Matrix& other) const {
         if (rows() != other.rows() || cols() != other.cols())
-            throw "Addition requires matrices of the same size.";
+            throw invalid_argument("Addition requires matrices of the same size.");
 
         Matrix result(rows(), cols());
         for (Node* rowHead = head->nextRowHeader; rowHead != head; rowHead = rowHead->nextRowHeader) {
@@ -249,7 +304,7 @@ public:
 
     Matrix operator-(const Matrix& other) const {
         if (rows() != other.rows() || cols() != other.cols())
-            throw "Subtraction requires matrices of the same size.";
+            throw invalid_argument("Subtraction requires matrices of the same size.");
 
         Matrix result(rows(), cols());
         for (Node* rowHead = head->nextRowHeader; rowHead != head; rowHead = rowHead->nextRowHeader) {
@@ -267,7 +322,7 @@ public:
 
     Matrix operator*(const Matrix& other) const {
         if (cols() != other.rows())
-            throw "Multiplication requires A columns = B rows.";
+            throw invalid_argument("Multiplication requires A columns = B rows.");
 
         Matrix result(rows(), other.cols());
         // A 的每一個非零值，都拿去乘上 B 對應列的非零值。
@@ -335,8 +390,6 @@ public:
     }
 };
 
-Matrix::Node* Matrix::available = nullptr;
-
 int main(int argc, char* argv[]) {
     if (argc != 3) {
         cerr << "使用方式：./homework4 A.txt B.txt\n";
@@ -376,65 +429,36 @@ int main(int argc, char* argv[]) {
             cout << "\nA * B 無法計算，因為 A 的欄數不等於 B 的列數。\n";
 
         cout << "\nA 的轉置：\n" << A.Transpose();
-    } catch (const char* error) {
-        cerr << "計算發生錯誤：" << error << '\n';
+    } catch (const exception& error) {
+        cerr << "計算發生錯誤：" << error.what() << '\n';
         return 1;
     }
     return 0;
 }
 ```
 
-每個節點會記錄自己的列、欄和數值。`rowLink` 是連接同一列的下一個節點，`colLink` 是連接同一欄的下一個節點。程式另外使用列標頭和欄標頭，讓每一列和每一欄都可以找到自己的資料。
-
-### 主要函式說明
-
-1. **`createEmpty()`**：先建立矩陣的主標頭，再依照列數和欄數建立列標頭、欄標頭。這時候還沒有放入任何非零資料。
-2. **`getRowHead()` 和 `getColumnHead()`**：用來找到指定的列標頭或欄標頭，後面新增或尋找資料時會用到。
-3. **`setValue()`**：把指定位置的數值放進矩陣。如果該位置原本有節點，就更新數值；如果新數值是 0，就把節點刪掉；如果原本沒有節點而且數值不是 0，就新增節點。
-4. **`getValue()`**：查詢指定位置的數字。如果找不到資料節點，就代表該位置是 0。
-5. **`operator>>`**：讀取矩陣資料。第一行是列數和欄數，後面每一行是列、欄、數值，讀到檔案結尾就停止。
-6. **`operator<<`**：輸出矩陣大小和每個非零資料的位置。輸出時一樣按照列和欄的順序。
-7. **複製建構子**：建立另一個矩陣，然後把原本矩陣的非零資料一個一個複製過去。這樣兩個矩陣會有自己的節點，不會共用同一批資料。
-8. **`operator=`**：把右邊矩陣的內容複製到左邊矩陣。程式先建立複本，再交換標頭，避免自己指定給自己的情況。
-9. **解構子 `~Matrix()`**：程式結束或矩陣被刪除時，會把資料節點、列標頭、欄標頭和主標頭放回 available-space list。
-10. **`operator+()`**：先檢查兩個矩陣大小是否相同，再把兩個矩陣相同位置的數字相加，結果放進新的矩陣。
-11. **`operator-()`**：做法和加法差不多，只是改成相同位置的數字相減。
-12. **`operator*()`**：先確認左邊矩陣的欄數等於右邊矩陣的列數，再把左邊矩陣每個非零值，和右邊矩陣對應列的資料相乘並累加到結果位置。
-13. **`Transpose()`**：把每個資料節點的列和欄交換，例如原本在第 1 列第 2 欄，轉置後就會放到第 2 列第 1 欄。
-
-### 輸入資料格式
-
-每個矩陣使用一個文字檔，格式如下：
-```text
-列數 欄數
-列 欄 數值
-列 欄 數值
-...
-```
-
-列和欄的編號從 1 開始。例如 `1 2 8` 代表第 1 列、第 2 欄的值是 8。程式內部為了方便處理，會把編號轉成從 0 開始。輸入檔案最後一筆資料後直接結束即可，不需要另外輸入結束符號。
 
 ## 效能分析
 
-以下的時間複雜度是依照程式目前的寫法估算。令 `R` 是列數、`C` 是欄數、`K` 是非零資料節點數量。
+這裡用 `R` 表示列數、`C` 表示欄數、`K` 表示非零資料筆數。因為程式使用鏈結串列，找資料時需要從標頭開始往後找，所以不是每個操作都能像陣列一樣直接用位置取值。
 
-1. **建立空矩陣**：需要建立列標頭和欄標頭，所以時間複雜度為 `O(R + C)`。
-2. **尋找列標頭或欄標頭**：目前是從主標頭開始逐個尋找，所以分別是 `O(R)` 和 `O(C)`。
-3. **查詢及設定數值**：除了尋找標頭，還要在該列和該欄尋找位置。最差情況下會受到列數、欄數和非零節點數影響，可以用 `O(R + C + K)` 作為上界。
-4. **輸入、輸出及複製**：需要處理標頭和非零節點，單純走訪資料是 `O(R + C + K)`；因為新增節點時還要尋找插入位置，實際最差情況會再受到 `setValue()` 搜尋成本影響。
-5. **加法及減法**：會走訪兩個矩陣的非零節點，並透過查詢和設定函式更新結果。實際時間會受到 `setValue()` 的搜尋影響，最差情況可用 `O(K(R + C + K))` 作為較寬鬆的上界。
-6. **轉置**：每個非零節點都會交換列、欄後放入新矩陣，走訪資料本身是 `O(K)`，加上新增節點的搜尋成本。
-7. **乘法**：會依照左邊矩陣的非零節點，尋找右邊矩陣對應列，再把乘積累加到結果矩陣。因為過程中需要查詢和新增節點，時間會依非零節點分布而改變，不能只用一般的矩陣乘法公式直接代表這份程式的實際成本。
+- 建立矩陣：需要建立所有列標頭和欄標頭，時間大約是 `O(R + C)`。
+- 找列標頭：最差需要走過所有列，約 `O(R)`。
+- 找欄標頭：最差需要走過所有欄，約 `O(C)`。
+- 查詢資料：要先找列標頭，再走訪該列的資料；最差情況會受到 `R` 和 `K` 影響。
+- 新增或修改資料：除了找列標頭，也要在列和欄的串列中找插入位置；資料很多時，尋找時間也會增加。
+- 加法和減法：會走訪兩個矩陣的非零資料，過程中還要查詢或更新結果矩陣，所以實際時間會受到資料分布和結果矩陣大小影響。
+- 乘法：會依照 A 的非零資料去找 B 對應的列，再把能配對的資料相乘並累加，資料分布會影響執行時間。
+- 轉置：會走訪原矩陣的非零資料，並把資料放進新的矩陣。
 
-空間方面，矩陣會建立 `R` 個列標頭、`C` 個欄標頭，以及 `K` 個非零資料節點，所以空間複雜度是 `O(R + C + K)`。這種方式不需要替每個 0 都建立節點，比較適合非零資料比較少的矩陣。
+空間方面，除了非零資料節點，還要建立每一列和每一欄的標頭，因此使用空間約為 `O(R + C + K)`。這種存法在矩陣大部分都是 0 時比較省空間；如果矩陣幾乎每個位置都有數字，鏈結串列本身的指標也會占用額外空間。
 
 ## 測試與驗證
 
-### 測試案例
+這次用兩個 2 × 2 的矩陣測試。輸入檔案的格式是第一行寫列數和欄數，後面每行寫一筆非零資料的列、欄和值。
 
-這次使用兩個 2 × 2 的矩陣測試。輸入檔案 A.txt 和 B.txt 是我在本機測試時使用的檔案，沒有放進 GitHub。
+A.txt：
 
-輸入檔案 A.txt 的內容如下：
 ```text
 2 2
 1 1 1
@@ -442,7 +466,15 @@ int main(int argc, char* argv[]) {
 2 2 3
 ```
 
-輸入檔案 B.txt 的內容如下：
+所以 A 是：
+
+```text
+1 0
+2 3
+```
+
+B.txt：
+
 ```text
 2 2
 1 1 4
@@ -450,66 +482,86 @@ int main(int argc, char* argv[]) {
 2 2 6
 ```
 
-程式執行後，得到以下結果：
+所以 B 是：
 
-| 測試項目 | 預期結果 | 執行結果 |
-|---|---|---|
-| A + B | `[[5, 5], [2, 9]]` | `[[5, 5], [2, 9]]` |
-| A - B | `[[-3, -5], [2, -3]]` | `[[-3, -5], [2, -3]]` |
-| A × B | `[[4, 5], [8, 28]]` | `[[4, 5], [8, 28]]` |
-| A 的轉置 | `[[1, 2], [0, 3]]` | `[[1, 2], [0, 3]]` |
-
-以上結果是使用本機準備的 A.txt、B.txt 實際編譯執行後確認的。
-
-### 編譯與執行指令
-
-使用 g++ 編譯：
-
-```bash
-g++ -std=c++17 -Wall -Wextra -pedantic homework4/src/main.cpp -o homework4
+```text
+4 5
+0 6
 ```
 
-執行程式：
+### 手算結果
+
+**加法 A + B：**
+
+```text
+[1 0]   [4 5]   [5 5]
+[2 3] + [0 6] = [2 9]
+```
+
+**減法 A - B：**
+
+```text
+[1  0]   [4 5]   [-3 -5]
+[2  3] - [0 6] = [ 2 -3]
+```
+
+**乘法 A × B：**
+
+```text
+第一列：1×4 + 0×0 = 4
+       1×5 + 0×6 = 5
+
+第二列：2×4 + 3×0 = 8
+       2×5 + 3×6 = 28
+```
+
+結果是：
+
+```text
+4  5
+8 28
+```
+
+**A 的轉置：**
+
+```text
+原本：       轉置後：
+1 0          1 2
+2 3          0 3
+```
+
+### 編譯和執行
+
+在 `Homework4.cpp`、`A.txt` 和 `B.txt` 放在同一個資料夾的情況下，可以使用以下指令：
 
 ```bash
+g++ -std=c++17 -Wall -Wextra -pedantic Homework4.cpp -o homework4
 ./homework4 A.txt B.txt
 ```
 
-Windows PowerShell 也可以使用：
-
-```shell
-$ g++ homework4/src/main.cpp -std=c++17 -Wall -Wextra -pedantic -o homework4.exe
-$ .\homework4.exe A.txt B.txt
-```
-
-程式會分別讀取兩個檔案，並輸出矩陣 A、矩陣 B、加法、減法、乘法和 A 的轉置結果。
-
-### 結論
-
-1. 這次使用十字交錯鏈結串列來存放稀疏矩陣，只有非零的數字會建立資料節點。
-2. 每個資料節點同時使用 `rowLink` 和 `colLink` 連接，所以可以按照列或欄的方向找到資料。
-3. 程式完成了題目要求的輸入、輸出、複製、指定、解構、加法、減法、乘法和轉置功能。
-4. 從測試結果可以確認，這次使用的測試資料在加減乘和轉置後都得到預期結果。
+測試時可以把程式印出的加法、減法、乘法和轉置結果，跟上面的手算結果比較。這組測試資料的四種運算結果相同。
 
 ## 申論及開發報告
 
-### 為什麼使用鏈結串列
+### 這次比較花時間的地方
 
-因為稀疏矩陣裡面有很多 0，如果使用一般二維陣列，就算某個位置是 0，還是會保留那個位置的空間。這次改成只儲存非零的數字，可以減少不必要的節點。
+我覺得比較需要注意的是新增和刪除資料。因為同一個資料節點同時接在列和欄的串列裡面，所以新增時要把兩邊都接好，刪除時也要從兩邊都移除。如果只改其中一個方向，之後從另一個方向找資料時就會出問題。
 
-另外，這次的節點有兩個方向的連接方式。要找同一列的資料時，就使用 `rowLink`；要找同一欄的資料時，就使用 `colLink`。所以同一個節點可以同時放在列的串列和欄的串列裡面，不需要把資料複製成兩份。
+另一個要注意的是矩陣乘法。剛開始看公式時，容易把它跟相同位置相乘搞混。實際上是 A 的欄要對應 B 的列，配對後相乘，再把乘積加起來。
 
-### 加法、減法和乘法的想法
+### 如果老師問我程式在做什麼
 
-加法和減法都是處理相同位置的數字。程式先把 A 的非零資料放進結果矩陣，再走訪 B 的非零資料，找到結果矩陣相同的位置並更新數值。如果相加或相減後變成 0，`setValue()` 就會把那個節點放回 available-space list。
+- **為什麼不把 0 存起來？** 因為這是稀疏矩陣，沒有資料節點的位置就當成 0，可以少存很多 0。
+- **`rowLink` 和 `colLink` 有什麼差別？** `rowLink` 是沿著同一列找資料，`colLink` 是沿著同一欄找資料。
+- **`setValue()` 在做什麼？** 把數字放到指定位置；如果位置已經有資料就修改，如果新值是 0 就刪除節點。
+- **`getValue()` 找不到資料為什麼回傳 0？** 因為程式沒有建立的節點就代表那個位置是 0。
+- **矩陣乘法怎麼做？** 用 A 的欄去找 B 對應的列，把可以配對的數字相乘，再加到結果矩陣。
+- **轉置做了什麼？** 把每筆資料的列和欄交換，矩陣的列數和欄數也會交換。
 
-乘法的部分比較不一樣。矩陣相乘時，A 的某一列要和 B 的某一欄配對。程式先讀取 A 的非零節點，利用這個節點的欄編號找到 B 對應的列，再把兩邊的數值相乘，累加到結果矩陣對應的位置。
+### 結論
 
-### 開發時需要注意的地方
+這次作業讓我練習用鏈結串列來存稀疏矩陣。實作時我先把節點、標頭和資料新增查詢完成，再利用這些功能做矩陣運算。比起直接使用二維陣列，這種方式需要多注意節點的連接，但矩陣裡面 0 很多時，就不用把每個 0 都存起來。
 
-1. **同一個節點有兩個方向**：新增節點時，不能只接上 `rowLink`，也要接上 `colLink`，不然從欄的方向就找不到資料。
-2. **刪除節點時要一起處理兩邊**：如果某個位置變成 0，就要同時修改列串列和欄串列的連接，最後才能把節點放回 available-space list。
-3. **複製時不能直接複製指標**：如果只把主標頭指標複製過去，兩個矩陣就會指向同一批節點，解構時容易發生重複釋放。因此複製建構子會重新建立節點。
-4. **矩陣運算前要檢查大小**：加法和減法需要兩個矩陣大小相同；乘法則需要左邊矩陣的欄數等於右邊矩陣的列數。
+我目前用附上的 A.txt 和 B.txt 測試基本的加法、減法、乘法和轉置。之後如果要測試得更完整，還可以再增加不同大小、沒有非零資料，以及結果剛好變成 0 的測試案例。
 
-這次作業讓我比較了解鏈結串列不只是單方向連接，也可以讓同一筆資料同時連接不同方向。剛開始看起來指標比較多，但把列標頭、欄標頭和資料節點分開理解後，就比較能知道每個指標的用途。
+

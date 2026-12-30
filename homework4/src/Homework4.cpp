@@ -1,5 +1,7 @@
 #include <iostream>
 #include <fstream>
+#include <stdexcept>
+#include <iomanip>
 using namespace std;
 
 class Matrix {
@@ -19,30 +21,6 @@ private:
     };
 
     Node* head; // 共用的主標頭，row 存列數，col 存欄數
-    static Node* available; // 暫時放被刪掉、之後可以再用的節點
-
-    Node* getNode(int row, int col, int value) {
-        Node* node;
-        if (available == nullptr) {
-            node = new Node(row, col, value);
-        } else {
-            node = available;
-            available = available->rowLink;
-            node->row = row;
-            node->col = col;
-            node->value = value;
-        }
-        node->rowLink = nullptr;
-        node->colLink = nullptr;
-        node->nextRowHeader = nullptr;
-        node->nextColumnHeader = nullptr;
-        return node;
-    }
-
-    void returnNode(Node* node) {
-        node->rowLink = available;
-        available = node;
-    }
 
     Node* getRowHead(int row) const {
         Node* current = head->nextRowHeader;
@@ -64,9 +42,9 @@ private:
 
     void createEmpty(int rows, int cols) {
         if (rows < 0 || cols < 0)
-            throw "Matrix dimensions cannot be negative.";
+            throw invalid_argument("Matrix dimensions cannot be negative.");
 
-        head = getNode(rows, cols, 0);
+        head = new Node(rows, cols, 0);
         head->rowLink = head;
         head->colLink = head;
         head->nextRowHeader = head;
@@ -75,7 +53,7 @@ private:
         // 建立每一列的標頭節點，列標頭用 nextRowHeader 串成環狀串列。
         Node* lastRow = head;
         for (int i = 0; i < rows; ++i) {
-            Node* rowHead = getNode(i, -1, 0);
+            Node* rowHead = new Node(i, -1, 0);
             rowHead->rowLink = rowHead;
             lastRow->nextRowHeader = rowHead;
             lastRow = rowHead;
@@ -85,7 +63,7 @@ private:
         // 建立每一欄的標頭節點，欄標頭用 nextColumnHeader 串成環狀串列。
         Node* lastColumn = head;
         for (int j = 0; j < cols; ++j) {
-            Node* columnHead = getNode(-1, j, 0);
+            Node* columnHead = new Node(-1, j, 0);
             columnHead->colLink = columnHead;
             lastColumn->nextColumnHeader = columnHead;
             lastColumn = columnHead;
@@ -110,7 +88,7 @@ private:
     // 設定某個位置的值。0 代表刪除該位置的資料節點。
     void setValue(int row, int col, int value) {
         if (row < 0 || row >= head->row || col < 0 || col >= head->col)
-            throw "Matrix position is out of range.";
+            throw out_of_range("Matrix position is out of range.");
 
         Node* rowHead = getRowHead(row);
         Node* columnHead = getColumnHead(col);
@@ -131,11 +109,11 @@ private:
         if (value == 0) {
             if (existsInRow) previousRight->rowLink = rightNode->rowLink;
             if (existsInColumn) previousDown->colLink = downNode->colLink;
-            if (existsInRow) returnNode(rightNode);
+            if (existsInRow) delete rightNode;
         } else if (existsInRow) {
             rightNode->value = value;
         } else {
-            Node* newNode = getNode(row, col, value);
+            Node* newNode = new Node(row, col, value);
             newNode->rowLink = rightNode;
             previousRight->rowLink = newNode;
             newNode->colLink = downNode;
@@ -153,10 +131,10 @@ private:
             Node* current = rowHead->rowLink;
             while (current != rowHead) {
                 Node* next = current->rowLink;
-                returnNode(current);
+                delete current;
                 current = next;
             }
-            returnNode(rowHead);
+            delete rowHead;
             rowHead = nextRowHead;
         }
 
@@ -164,10 +142,10 @@ private:
         Node* columnHead = head->nextColumnHeader;
         while (columnHead != head) {
             Node* next = columnHead->nextColumnHeader;
-            returnNode(columnHead);
+            delete columnHead;
             columnHead = next;
         }
-        returnNode(head);
+        delete head;
         head = nullptr;
     }
 
@@ -209,7 +187,7 @@ public:
 
     Matrix operator+(const Matrix& other) const {
         if (rows() != other.rows() || cols() != other.cols())
-            throw "Addition requires matrices of the same size.";
+            throw invalid_argument("Addition requires matrices of the same size.");
 
         Matrix result(rows(), cols());
         for (Node* rowHead = head->nextRowHeader; rowHead != head; rowHead = rowHead->nextRowHeader) {
@@ -227,7 +205,7 @@ public:
 
     Matrix operator-(const Matrix& other) const {
         if (rows() != other.rows() || cols() != other.cols())
-            throw "Subtraction requires matrices of the same size.";
+            throw invalid_argument("Subtraction requires matrices of the same size.");
 
         Matrix result(rows(), cols());
         for (Node* rowHead = head->nextRowHeader; rowHead != head; rowHead = rowHead->nextRowHeader) {
@@ -245,7 +223,7 @@ public:
 
     Matrix operator*(const Matrix& other) const {
         if (cols() != other.rows())
-            throw "Multiplication requires A columns = B rows.";
+            throw invalid_argument("Multiplication requires A columns = B rows.");
 
         Matrix result(rows(), other.cols());
         // A 的每一個非零值，都拿去乘上 B 對應列的非零值。
@@ -313,8 +291,6 @@ public:
     }
 };
 
-Matrix::Node* Matrix::available = nullptr;
-
 int main(int argc, char* argv[]) {
     if (argc != 3) {
         cerr << "使用方式：./homework4 A.txt B.txt\n";
@@ -354,8 +330,8 @@ int main(int argc, char* argv[]) {
             cout << "\nA * B 無法計算，因為 A 的欄數不等於 B 的列數。\n";
 
         cout << "\nA 的轉置：\n" << A.Transpose();
-    } catch (const char* error) {
-        cerr << "計算發生錯誤：" << error << '\n';
+    } catch (const exception& error) {
+        cerr << "計算發生錯誤：" << error.what() << '\n';
         return 1;
     }
     return 0;
