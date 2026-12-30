@@ -513,10 +513,12 @@ int main(int argc, char* argv[]) {
 
 ```shell
 $ g++ homework4/src/main.cpp -std=c++17 -Wall -Wextra -pedantic -o homework4.exe
-$ .\homework4.exe homework4/src/A.txt homework4/src/B.txt
+$ .\homework4.exe A.txt B.txt
 ```
 
-### 測試檔案 A.txt
+這兩個輸入檔是我在本機測試時自己建立的，沒有放進 GitHub。執行程式時要把 A.txt 和 B.txt 放在執行檔可以找到的位置。
+
+### 本機測試使用的 A.txt
 
 ```text
 2 2
@@ -525,7 +527,7 @@ $ .\homework4.exe homework4/src/A.txt homework4/src/B.txt
 2 2 3
 ```
 
-### 測試檔案 B.txt
+### 本機測試使用的 B.txt
 
 ```text
 2 2
